@@ -1,6 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export interface ClauseRisk {
   clause: string;
@@ -16,6 +15,8 @@ export interface AnalysisResult {
 }
 
 export async function analyzeContract(text: string): Promise<AnalysisResult> {
+  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured');
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const prompt = `You are an expert legal AI assistant specializing in contract risk analysis. Analyze the following contract text (especially tender documents) and:
 
 1. Identify ALL risky clauses and eligibility requirements across these categories: indemnity, liability cap, termination, auto-renewal, payment terms, IP assignment, confidentiality, jurisdiction, non-compete, data protection, force majeure, eligibility, financial qualification, bid qualification, bid security, employer discretion, joint and several liability.
