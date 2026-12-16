@@ -80,6 +80,7 @@ ContractGuard goes beyond one-shot clause tagging to guide individuals, freelanc
    GEMINI_API_KEY="your-gemini-api-key"
    # Optional overrides:
    GEMINI_MODEL="gemini-4-hydrogen"
+   GEMINI_PRECHECK_MODEL="gemini-3.8-flash"
    NEXT_PUBLIC_ALGO_NETWORK="algorand-testnet"
    ALGO_PAYMENT_AMOUNT="100000"
    ALGO_COMPARISON_AMOUNT="50000"

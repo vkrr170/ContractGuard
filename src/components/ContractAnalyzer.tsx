@@ -223,6 +223,11 @@ export default function ContractAnalyzer({
         setUserRole('');
         setUserPartyName('');
         setCustomRoleMode(false);
+        if (data.precheckError) {
+          setError(
+            `AI context pre-check unavailable: ${data.precheckError}. You can continue by entering the contract details manually.`
+          );
+        }
       }
 
       setStep(2);
