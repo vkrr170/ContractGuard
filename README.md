@@ -81,6 +81,7 @@ ContractGuard goes beyond one-shot clause tagging to guide individuals, freelanc
    # Optional overrides:
    GEMINI_MODEL="gemini-4-hydrogen"
    GEMINI_PRECHECK_MODEL="gemini-3.8-flash"
+   GEMINI_PRECHECK_FALLBACK_MODEL="gemini-3.5-flash-lite"
    ALGO_RECEIVER_ADDRESS="your-algorand-testnet-receiver-address"
    NEXT_PUBLIC_ALGO_NETWORK="algorand-testnet"
    ALGO_PAYMENT_AMOUNT="100000"

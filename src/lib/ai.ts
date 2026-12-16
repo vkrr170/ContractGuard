@@ -40,6 +40,9 @@ export interface AnalysisResult {
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
 const PRECHECK_MODEL = process.env.GEMINI_PRECHECK_MODEL || 'gemini-3.8-flash';
+const PRECHECK_FALLBACK_MODEL =
+  process.env.GEMINI_PRECHECK_FALLBACK_MODEL || 'gemini-3.5-flash-lite';
+const PRECHECK_TIMEOUT_MS = 45_000;
 
 const LEGAL_DISCLAIMER =
   'ContractGuard provides AI-assisted informational risk assessment and decision support, not formal legal advice. Never treat any score or assessment as a guarantee of enforceability or legal safety; consult a qualified lawyer for binding decisions or high-risk provisions.';
@@ -51,7 +54,21 @@ function getGeminiClient(timeoutMs?: number): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    ...(timeoutMs ? { httpOptions: { timeout: timeoutMs } } : {}),
+    ...(timeoutMs
+      ? {
+          httpOptions: {
+            timeout: timeoutMs,
+            retryOptions: {
+              attempts: 2,
+              initialDelay: 1,
+              maxDelay: 3,
+              expBase: 2,
+              jitter: 1,
+              httpStatusCodes: [408, 429, 500, 502, 503, 504],
+            },
+          },
+        }
+      : {}),
   });
 }
 
@@ -129,6 +146,35 @@ async function runStructuredInteraction<T>(params: {
     }
   );
   return parseJsonSafe<T>(text);
+}
+
+async function runPrecheckInteraction<T>(params: {
+  systemInstruction: string;
+  input: string;
+  schema: Record<string, unknown>;
+  thinkingLevel: 'low';
+  maxOutputTokens: number;
+}): Promise<T> {
+  const models = [...new Set([PRECHECK_MODEL, PRECHECK_FALLBACK_MODEL])];
+  let lastError: unknown;
+
+  for (const model of models) {
+    try {
+      return await runStructuredInteraction<T>({
+        ...params,
+        model,
+        requestTimeoutMs: PRECHECK_TIMEOUT_MS,
+      });
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  const reason =
+    lastError instanceof Error ? lastError.message : 'Unknown Gemini error';
+  throw new Error(
+    `Gemini pre-check failed with ${models.join(' and ')}. Please retry shortly. ${reason}`
+  );
 }
 
 const PROVENANCE_FIELD_SCHEMA = {
@@ -250,7 +296,7 @@ export async function precheckContractContext(
     ],
   };
 
-  const result = await runStructuredInteraction<ContractContextPrecheck>({
+  const result = await runPrecheckInteraction<ContractContextPrecheck>({
     systemInstruction:
       'You inspect uploaded legal agreements or tenders to extract metadata for confirmation. Never invent parties, governing law, or jurisdiction if absent — set explicitlyStated=false and value="Not specified" when missing.',
     input: `Identify the contract metadata for confirmation before full risk analysis.
@@ -258,8 +304,6 @@ Completeness status: ${completeness.status} (${completeness.wordCount} words, ~$
 
 ${wrapUntrustedDocument('Precheck Document', excerpt)}`,
     schema,
-    model: PRECHECK_MODEL,
-    requestTimeoutMs: 120_000,
     thinkingLevel: 'low',
     maxOutputTokens: 4096,
   });
