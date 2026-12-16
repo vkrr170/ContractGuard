@@ -10,9 +10,15 @@ const INDEXER_SERVER =
 export const algodClient = new algosdk.Algodv2('', ALGOD_SERVER, 443);
 export const indexerClient = new algosdk.Indexer('', INDEXER_SERVER, 443);
 
-export const PAYMENT_RECEIVER =
-  process.env.ALGO_RECEIVER_ADDRESS ||
-  'RWJLJCMQAFZ2YANTAFLYNZWFQIJGKQMEF7R7LHKBHQDIDNM4KGXNLKRMU';
+export const PAYMENT_RECEIVER = process.env.ALGO_RECEIVER_ADDRESS?.trim() || '';
+
+function assertValidPaymentReceiver(): void {
+  if (!algosdk.isValidAddress(PAYMENT_RECEIVER)) {
+    throw new Error(
+      'ALGO_RECEIVER_ADDRESS must be configured with a valid 58-character Algorand address.'
+    );
+  }
+}
 
 export const PAYMENT_AMOUNT = parseInt(
   process.env.ALGO_PAYMENT_AMOUNT || '100000',
@@ -57,6 +63,7 @@ export function buildX402Challenge(
     purpose?: PaymentPurpose;
   }
 ): X402Challenge {
+  assertValidPaymentReceiver();
   const expiresAt = (
     options?.expiresAt || new Date(Date.now() + 15 * 60 * 1000)
   ).toISOString();
@@ -106,6 +113,7 @@ async function verifyOnChainTransaction(
   expectedAmount: number
 ): Promise<{ valid: boolean; fromAddr?: string; error?: string }> {
   try {
+    assertValidPaymentReceiver();
     let txnInfo: Record<string, unknown> | null = null;
 
     for (let attempt = 0; attempt < 6; attempt++) {
