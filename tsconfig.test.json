@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "noEmit": false,
+    "incremental": false,
+    "outDir": ".next/test-dist",
+    "rootDir": "."
+  },
+  "include": [
+    "tests/**/*.ts",
+    "src/lib/types.ts",
+    "src/lib/document-inspector.ts",
+    "src/lib/redaction.ts",
+    "src/lib/quote-verifier.ts",
+    "src/lib/risk-scoring.ts",
+    "src/lib/diff.ts",
+    "src/lib/legacy-adapter.ts",
+    "src/lib/exporters.ts",
+    "src/lib/ai.ts"
+  ]
+}

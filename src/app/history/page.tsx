@@ -1,120 +1,100 @@
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import { signOut } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import AppNavbar from '@/components/AppNavbar';
+import HistoryClient from '@/components/HistoryClient';
+import { normalizeReportRecord } from '@/lib/legacy-adapter';
+import Link from 'next/link';
 
 export default async function HistoryPage() {
   const session = await auth();
   if (!session?.user) redirect('/auth/signin');
 
-  const userId = (session.user as any).id;
-  const reports = await prisma.contractReport.findMany({
-    where: { userId },
-    orderBy: { createdAt: 'desc' },
-    include: { receipt: true },
-  });
+  const userId = (session.user as { id: string }).id;
+  const [user, reports] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { algoAddress: true, name: true, email: true },
+    }),
+    prisma.contractReport.findMany({
+      where: { userId, isArchived: false },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        receipt: true,
+        workspace: {
+          select: {
+            id: true,
+            title: true,
+            contractType: true,
+            lifecycleStage: true,
+            userRole: true,
+          },
+        },
+        version: {
+          select: { id: true, versionNumber: true, versionLabel: true },
+        },
+      },
+    }),
+  ]);
 
-  function riskColor(score: number) {
-    if (score >= 70) return 'var(--high)';
-    if (score >= 40) return 'var(--medium)';
-    return 'var(--low)';
-  }
+  const initialReports = reports.map(r => {
+    const normalized = normalizeReportRecord(r);
+    return {
+      id: r.id,
+      contractName: r.contractName,
+      riskScore: r.riskScore,
+      schemaVersion: normalized.schemaVersion,
+      isLegacy: normalized.isLegacy,
+      reportType: normalized.payload.reportType,
+      contractType: r.workspace?.contractType || normalized.payload.context.contractType,
+      userRole: r.workspace?.userRole || normalized.payload.context.userRole,
+      overallVerdict:
+        r.overallVerdict || normalized.payload.assessment.overallRecommendation,
+      overallRiskTier: normalized.payload.assessment.overallRiskTier,
+      confidenceLevel:
+        r.confidenceLevel || normalized.payload.assessment.analysisConfidence,
+      severityCounts: normalized.payload.assessment.severityCounts,
+      missingCount: normalized.payload.missingProtections.length,
+      riskCount: normalized.payload.risks.length,
+      textRetained: r.textRetained,
+      isArchived: r.isArchived,
+      createdAt: r.createdAt.toISOString(),
+      workspace: r.workspace,
+      version: r.version,
+      receipt: r.receipt
+        ? {
+            txId: r.receipt.txId,
+            amount: r.receipt.amount,
+            asset: r.receipt.asset,
+            network: r.receipt.network,
+            createdAt: r.receipt.createdAt.toISOString(),
+          }
+        : null,
+    };
+  });
 
   return (
     <div className="page">
-      <nav className="navbar">
-        <Link href="/dashboard" className="navbar-brand">⚖️ ContractGuard</Link>
-        <div className="navbar-nav">
-          <Link href="/dashboard" className="btn btn-ghost btn-sm">+ New Analysis</Link>
-          <form action={async () => { 'use server'; await signOut({ redirectTo: '/' }); }}>
-            <button type="submit" className="btn btn-ghost btn-sm">Sign Out</button>
-          </form>
-        </div>
-      </nav>
-
+      <AppNavbar
+        userName={user?.name || user?.email}
+        initialAlgoAddress={user?.algoAddress}
+      />
       <main className="container section">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
           <div>
-            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.375rem' }}>Analysis History</h1>
-            <p style={{ color: 'var(--text-3)' }}>{reports.length} contract{reports.length !== 1 ? 's' : ''} analyzed</p>
+            <h1 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.3rem' }}>
+              Purchased Reports & Analysis History
+            </h1>
+            <p className="text-sm text-muted">
+              Reopen any purchased analysis, export summaries, inspect receipts, or archive older contracts.
+            </p>
           </div>
-          <Link href="/dashboard" className="btn btn-primary">+ New Analysis</Link>
+          <Link href="/workspaces/new" className="btn btn-primary">
+            + New Analysis
+          </Link>
         </div>
 
-        {reports.length === 0 ? (
-          <div className="empty-state card">
-            <div className="icon">📋</div>
-            <h3>No Analyses Yet</h3>
-            <p>Your contract analyses and payment receipts will appear here.</p>
-            <Link href="/dashboard" className="btn btn-primary mt-4">Analyze Your First Contract</Link>
-          </div>
-        ) : (
-          <div className="card" style={{ overflowX: 'auto' }}>
-            <table className="history-table">
-              <thead>
-                <tr>
-                  <th>Contract</th>
-                  <th>Risk Score</th>
-                  <th>Analyzed</th>
-                  <th>Payment (ALGO)</th>
-                  <th>TxID</th>
-                  <th>Explorer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reports.map(r => (
-                  <tr key={r.id}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{r.contractName}</div>
-                      <div style={{ color: 'var(--text-3)', fontSize: '0.75rem' }}>
-                        {JSON.parse(r.analysisJson).length} risk clauses found
-                      </div>
-                    </td>
-                    <td>
-                      <span style={{ fontWeight: 700, color: riskColor(r.riskScore) }}>
-                        {r.riskScore}/100
-                      </span>
-                    </td>
-                    <td style={{ color: 'var(--text-2)', fontSize: '0.85rem' }}>
-                      {new Date(r.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-                      <br />
-                      <span style={{ color: 'var(--text-3)', fontSize: '0.75rem' }}>
-                        {new Date(r.createdAt).toLocaleTimeString()}
-                      </span>
-                    </td>
-                    <td>
-                      {r.receipt ? (
-                        <span style={{ color: 'var(--low)', fontWeight: 600 }}>
-                          {(r.receipt.amount / 1_000_000).toFixed(2)} {r.receipt.asset}
-                        </span>
-                      ) : '—'}
-                    </td>
-                    <td>
-                      {r.receipt ? (
-                        <span className="font-mono text-xs text-muted">
-                          {r.receipt.txId.slice(0, 8)}…{r.receipt.txId.slice(-6)}
-                        </span>
-                      ) : '—'}
-                    </td>
-                    <td>
-                      {r.receipt && (
-                        <a
-                          href={`https://lora.algokit.io/testnet/transaction/${r.receipt.txId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="txid-link"
-                        >
-                          View ↗
-                        </a>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <HistoryClient initialReports={initialReports} />
       </main>
     </div>
   );

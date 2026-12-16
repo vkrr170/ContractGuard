@@ -8,8 +8,7 @@ export default async function HomePage() {
 
   return (
     <div className="page" style={{ position: 'relative', overflow: 'hidden' }}>
-      {/* Navbar */}
-      <nav className="navbar animate-in">
+      <nav className="navbar">
         <Link href="/" className="navbar-brand">⚖️ ContractGuard</Link>
         <div className="navbar-nav">
           <Link href="/auth/signin" className="btn btn-ghost btn-sm">Sign In</Link>
@@ -17,46 +16,117 @@ export default async function HomePage() {
         </div>
       </nav>
 
-      {/* Hero */}
-      <main className="container" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '6rem 1.5rem', textAlign: 'center', zIndex: 10, position: 'relative' }}>
-        <div className="animate-in" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(14,165,233,.1)', border: '1px solid rgba(14,165,233,.3)', borderRadius: '9999px', padding: '0.375rem 1.25rem', marginBottom: '2.5rem', fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 700, backdropFilter: 'blur(10px)' }}>
-          <span className="wallet-dot" style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'currentColor', marginRight: '4px' }}></span>
-          Powered by Algorand X402 &middot; Gemini AI
-        </div>
-        
-        <h1 className="animate-in" style={{ fontSize: 'clamp(3rem, 7vw, 5rem)', fontWeight: 900, lineHeight: 1.1, marginBottom: '1.5rem', maxWidth: '850px', letterSpacing: '-0.02em' }}>
-          Find Risky Clauses in<br />
-          <span className="gradient-text">Legal Contracts Instantly</span>
-        </h1>
-        
-        <p className="animate-in" style={{ fontSize: '1.25rem', color: 'var(--text-2)', maxWidth: '650px', marginBottom: '3rem', lineHeight: 1.7, fontWeight: 500 }}>
-          Upload or paste any contract. Our AI identifies risky clauses, explains the exposure, and suggests safer alternatives — protected by Algorand blockchain micropayments.
-        </p>
-        
-        <div className="animate-in" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Link href="/auth/signup" className="btn btn-primary btn-lg" style={{ fontSize: '1.1rem', padding: '1rem 2.5rem' }}>Start Analyzing Free &rarr;</Link>
-          <Link href="/auth/signin" className="btn btn-ghost btn-lg" style={{ fontSize: '1.1rem', padding: '1rem 2.5rem' }}>Sign In</Link>
+      <main
+        className="container"
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '4.5rem 1.5rem',
+          textAlign: 'center',
+        }}
+      >
+        <div
+          className="badge badge-info mb-4"
+          style={{ padding: '0.45rem 1rem', fontSize: '0.78rem' }}
+        >
+          AI Contract Decision Support · Algorand x402 · Gemini 4
         </div>
 
-        {/* Features */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem', marginTop: '6rem', maxWidth: '900px', width: '100%' }}>
+        <h1
+          style={{
+            fontSize: 'clamp(2.4rem, 6vw, 4.4rem)',
+            fontWeight: 900,
+            lineHeight: 1.1,
+            marginBottom: '1.25rem',
+            maxWidth: '900px',
+            letterSpacing: '-0.025em',
+          }}
+        >
+          Understand, Assess &amp; Negotiate{' '}
+          <span className="gradient-text">Every Contract With Clarity</span>
+        </h1>
+
+        <p
+          style={{
+            fontSize: '1.12rem',
+            color: 'var(--text-2)',
+            maxWidth: '700px',
+            marginBottom: '2.25rem',
+            lineHeight: 1.7,
+          }}
+        >
+          Go beyond basic clause tagging. ContractGuard evaluates agreements from your exact party perspective, surfaces missing protections, benchmarks tender eligibility, drafts negotiation redlines, compares revised versions, and tracks contractual deadlines — with pay-per-analysis via Algorand x402 and no mandatory subscriptions.
+        </p>
+
+        <div className="flex items-center justify-center gap-3 flex-wrap">
+          <Link href="/auth/signup" className="btn btn-primary btn-lg">
+            Start Free Preview &rarr;
+          </Link>
+          <Link href="/auth/signin" className="btn btn-ghost btn-lg">
+            Sign In
+          </Link>
+        </div>
+
+        <div
+          className="grid-3 mt-6"
+          style={{ width: '100%', textAlign: 'left', marginTop: '4rem' }}
+        >
           {[
-            { icon: '🔍', title: 'Clause Detection', desc: '11 risk categories including indemnity, IP, jurisdiction, and more.' },
-            { icon: '⛓️', title: 'Algorand X402', desc: 'Pay-per-analysis with real ALGO on TestNet. On-chain verification.' },
-            { icon: '📋', title: 'Safer Redlines', desc: 'Get exact replacement clause text you can copy directly into your contract.' },
-            { icon: '📁', title: 'PDF & DOCX', desc: 'Upload documents directly. No copy-pasting required.' },
-          ].map((f, i) => (
-            <div key={f.title} className="card animate-in" style={{ textAlign: 'left', animationDelay: `${0.4 + i * 0.1}s` }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '1rem', filter: 'drop-shadow(0 0 10px rgba(255,255,255,0.2))' }}>{f.icon}</div>
-              <h3 style={{ fontWeight: 800, marginBottom: '0.5rem', fontSize: '1.1rem', color: 'var(--text)' }}>{f.title}</h3>
-              <p style={{ color: 'var(--text-2)', fontSize: '0.9rem', lineHeight: 1.6 }}>{f.desc}</p>
+            {
+              icon: '🧭',
+              title: 'Role & Jurisdiction Aware',
+              desc: 'Evaluates clauses from your side of the table (Employee, Tenant, Freelancer, Vendor, Bidder) across 10 contract types.',
+            },
+            {
+              icon: '🛡️',
+              title: 'Missing Protections & Evidence',
+              desc: 'Flags absent safeguards separately from risky clauses, verifies verbatim quotes against source pages, and explains every risk.',
+            },
+            {
+              icon: '🤝',
+              title: 'Negotiation & Version Diff',
+              desc: 'Draft editable replacement clauses and negotiation emails, then upload revised drafts to verify if amendments were actually incorporated.',
+            },
+            {
+              icon: '🏛️',
+              title: 'Dedicated Tender Mode',
+              desc: 'Extract turnover, experience, EMD, and disqualification traps, match your Business Profile, and track mandatory submission checklists.',
+            },
+            {
+              icon: '📆',
+              title: 'Obligations & Calendar Export',
+              desc: 'Track payment due dates, notice windows, and renewal deadlines with configurable reminders and .ics calendar export.',
+            },
+            {
+              icon: '⛓️',
+              title: 'Algorand x402 & Privacy First',
+              desc: 'Explore freely before connecting a wallet. Zero contract data is placed on-chain, with browser PII redaction and ephemeral mode.',
+            },
+          ].map(f => (
+            <div key={f.title} className="card">
+              <div style={{ fontSize: '2rem', marginBottom: '0.65rem' }}>{f.icon}</div>
+              <h3 style={{ fontWeight: 700, fontSize: '1rem', marginBottom: '0.35rem' }}>
+                {f.title}
+              </h3>
+              <p className="text-sm text-2">{f.desc}</p>
             </div>
           ))}
         </div>
       </main>
 
-      <footer className="animate-in" style={{ borderTop: '1px solid rgba(255,255,255,0.05)', padding: '2rem 1.5rem', textAlign: 'center', color: 'var(--text-3)', fontSize: '0.85rem', position: 'relative', zIndex: 10, backdropFilter: 'blur(10px)', animationDelay: '0.8s' }}>
-        ContractGuard &mdash; Built on Algorand TestNet &middot; AI by Gemini
+      <footer
+        style={{
+          borderTop: '1px solid var(--border)',
+          padding: '1.5rem',
+          textAlign: 'center',
+          color: 'var(--text-3)',
+          fontSize: '0.82rem',
+        }}
+      >
+        ContractGuard — Informational Contract Decision Support &middot; Built on Algorand x402 &amp; Google Gemini
       </footer>
     </div>
   );

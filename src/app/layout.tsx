@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ContractGuard – AI Contract Risk Tagger",
-  description: "Identify risky clauses in legal contracts and get AI-powered safer alternatives. Protected by Algorand x402 micropayments.",
-  keywords: "contract analysis, legal AI, risk assessment, Algorand, blockchain, x402",
+  title: "ContractGuard – AI Contract Risk Assessment & Decision Support",
+  description:
+    "Understand contracts, assess role-specific risks, detect missing protections, negotiate redlines, compare revisions, evaluate tenders, and track obligations. Powered by Gemini and Algorand x402.",
+  keywords:
+    "contract analysis, contract decision support, tender eligibility, legal AI, risk assessment, Algorand, x402",
 };
 
 export default function RootLayout({

@@ -9,21 +9,24 @@ datasource db {
   provider = "postgresql"
 }
 
-
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
-  emailVerified DateTime?
-  password      String?
-  image         String?
-  algoAddress   String?   // Connected Pera Wallet address
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                  String   @id @default(cuid())
+  name                String?
+  email               String   @unique
+  emailVerified       DateTime?
+  password            String?
+  image               String?
+  algoAddress         String?  // Connected Pera Wallet address
+  businessProfileJson String?  // Reusable tender qualification profile
+  privacyPrefsJson    String?  // Default retention mode & reminder preferences
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  accounts Account[]
-  sessions Session[]
-  reports  ContractReport[]
+  accounts        Account[]
+  sessions        Session[]
+  reports         ContractReport[]
+  workspaces      ContractWorkspace[]
+  paymentSessions PaymentSession[]
 }
 
 model Account {
@@ -61,30 +64,233 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+model ContractWorkspace {
+  id                String   @id @default(cuid())
+  userId            String
+  title             String
+  contractType      String   @default("GENERAL")
+  lifecycleStage    String   @default("UNDER_REVIEW")
+  documentForm      String   @default("DRAFT")
+  partiesJson       String?
+  userPartyName     String?
+  userRole          String?
+  governingLaw      String?
+  jurisdiction      String?
+  purpose           String?
+  userConcerns      String?
+  tenderProfileJson String?
+  retentionMode     String   @default("PERMANENT")
+  isArchived        Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user            User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions        ContractVersion[]
+  reports         ContractReport[]
+  comparisons     ContractComparison[]
+  negotiations    NegotiationPackage[]
+  obligations     WorkspaceObligation[]
+  tenderChecklist TenderChecklistItem[]
+  chatMessages    WorkspaceChatMessage[]
+  paymentSessions PaymentSession[]
+
+  @@index([userId, updatedAt])
+}
+
+model ContractVersion {
+  id                 String   @id @default(cuid())
+  workspaceId        String
+  versionNumber      Int
+  versionLabel       String
+  documentKind       String   @default("MAIN")
+  fileName           String?
+  contractText       String
+  textRetained       Boolean  @default(true)
+  wasRedacted        Boolean  @default(false)
+  contentHash        String
+  completenessJson   String?
+  supportingDocsJson String?
+  createdAt          DateTime @default(now())
+
+  workspace          ContractWorkspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  reports            ContractReport[]
+  baseComparisons    ContractComparison[]   @relation("BaseVersion")
+  revisedComparisons ContractComparison[]   @relation("RevisedVersion")
+  obligations        WorkspaceObligation[]
+  chatMessages       WorkspaceChatMessage[]
+  paymentSessions    PaymentSession[]
+
+  @@index([workspaceId, versionNumber])
+}
+
 model ContractReport {
+  id              String   @id @default(cuid())
+  userId          String
+  workspaceId     String?
+  versionId       String?
+  contractName    String   @default("Untitled Contract")
+  contractText    String
+  riskScore       Int      @default(0)
+  analysisJson    String   // v1: ClauseRisk[] | v2: FullAnalysisPayload
+  schemaVersion   Int      @default(1)
+  reportType      String   @default("CONTRACT")
+  overallVerdict  String?
+  confidenceLevel String?
+  contextJson     String?
+  textRetained    Boolean  @default(true)
+  isArchived      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace ContractWorkspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  version   ContractVersion?   @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  receipt   PaymentReceipt?
+
+  @@index([userId, createdAt])
+  @@index([workspaceId])
+}
+
+model ContractComparison {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  baseVersionId    String
+  revisedVersionId String
+  summaryVerdict   String?
+  comparisonJson   String
+  paymentSessionId String?
+  createdAt        DateTime @default(now())
+
+  workspace      ContractWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  baseVersion    ContractVersion   @relation("BaseVersion", fields: [baseVersionId], references: [id], onDelete: Cascade)
+  revisedVersion ContractVersion   @relation("RevisedVersion", fields: [revisedVersionId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model NegotiationPackage {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  reportId            String?
+  title               String
+  selectedRiskIdsJson String
+  packageJson         String
+  editedMarkdown      String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  workspace ContractWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+}
+
+model WorkspaceObligation {
+  id                 String    @id @default(cuid())
+  workspaceId        String
+  versionId          String?
+  reportId           String?
+  title              String
+  description        String
+  category           String    @default("OTHER")
+  responsibleParty   String
+  isUserObligation   Boolean   @default(true)
+  clauseReference    String?
+  dueType            String    @default("RELATIVE_EVENT")
+  dueDate            DateTime?
+  dueDateText        String?
+  triggerEvent       String?
+  recurrenceRule     String?
+  consequences       String?
+  status             String    @default("EXTRACTED")
+  reminderDaysBefore Int       @default(7)
+  reminderEnabled    Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  workspace ContractWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  version   ContractVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, dueDate])
+}
+
+model TenderChecklistItem {
+  id               String   @id @default(cuid())
+  workspaceId      String
+  reportId         String?
+  category         String
+  requirementTitle String
+  description      String
+  clauseReference  String?
+  isMandatory      Boolean  @default(true)
+  matchStatus      String   @default("VERIFICATION_REQUIRED")
+  matchReason      String?
+  isCompleted      Boolean  @default(false)
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workspace ContractWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model WorkspaceChatMessage {
   id            String   @id @default(cuid())
-  userId        String
-  contractName  String   @default("Untitled Contract")
-  contractText  String
-  riskScore     Int      @default(0)
-  analysisJson  String   // JSON stringified ClauseRisk[]
+  workspaceId   String
+  versionId     String?
+  role          String
+  content       String
+  citationsJson String?
   createdAt     DateTime @default(now())
 
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  receipt PaymentReceipt?
+  workspace ContractWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  version   ContractVersion?  @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+}
+
+model PaymentSession {
+  id                 String    @id @default(cuid())
+  userId             String
+  workspaceId        String?
+  versionId          String?
+  purpose            String    @default("CONTRACT_ANALYSIS")
+  requestHash        String
+  nonce              String    @unique
+  amount             Int
+  asset              String    @default("ALGO")
+  network            String    @default("algorand-testnet")
+  payTo              String
+  fromAddr           String?
+  txId               String?
+  status             String    @default("CHALLENGE_ISSUED")
+  errorMessage       String?
+  pendingPayloadJson String?
+  reportId           String?
+  comparisonId       String?
+  expiresAt          DateTime
+  paidAt             DateTime?
+  completedAt        DateTime?
+  createdAt          DateTime  @default(now())
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace ContractWorkspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  version   ContractVersion?   @relation(fields: [versionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, requestHash])
+  @@index([userId, status])
 }
 
 model PaymentReceipt {
-  id         String   @id @default(cuid())
-  reportId   String   @unique
-  txId       String
-  nonce      String
-  amount     Int
-  asset      String   @default("ALGO")
-  network    String   @default("algorand-testnet")
-  fromAddr   String?
-  toAddr     String
-  createdAt  DateTime @default(now())
+  id        String   @id @default(cuid())
+  reportId  String   @unique
+  txId      String
+  nonce     String
+  amount    Int
+  asset     String   @default("ALGO")
+  network   String   @default("algorand-testnet")
+  fromAddr  String?
+  toAddr    String
+  createdAt DateTime @default(now())
 
   report ContractReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
 }

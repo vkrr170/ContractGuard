@@ -38,14 +38,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.algoAddress = (user as any).algoAddress;
+        token.algoAddress = (user as { algoAddress?: string | null }).algoAddress;
       }
       return token;
     },
     async session({ session, token }) {
       if (token && session.user) {
-        (session.user as any).id = token.id as string;
-        (session.user as any).algoAddress = token.algoAddress as string;
+        (session.user as { id?: string; algoAddress?: string | null }).id = token.id as string;
+        (session.user as { id?: string; algoAddress?: string | null }).algoAddress = token.algoAddress as string;
       }
       return session;
     },
