@@ -1,6 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { inspectDocumentCompleteness } from '../src/lib/document-inspector';
 import { previewAndRedactText } from '../src/lib/redaction';
@@ -540,5 +542,78 @@ describe('7. Legacy v1 Report Compatibility & Exporters (.md and .ics)', () => {
     assert.ok(ics.includes('BEGIN:VCALENDAR'));
     assert.ok(ics.includes('TRIGGER:-P14D'));
     assert.ok(ics.includes('Renewal Notice Deadline'));
+  });
+});
+
+describe('8. Prisma Migration Integrity & URL Resolution Guard', () => {
+  it('prefers matching unpooled Neon URL and rejects mismatched unpooled URLs', async () => {
+    const modPath = path.resolve(process.cwd(), 'scripts/resolve-db-url.mjs');
+    const dynamicImport = new Function('u', 'return import(u)') as (
+      u: string
+    ) => Promise<{ resolveMigrationDatabaseUrl: (env?: Record<string, string | undefined>) => string }>;
+    const { resolveMigrationDatabaseUrl } = await dynamicImport(
+      `file:///${modPath.replace(/\\/g, '/')}`
+    );
+
+    const pooled = 'postgresql://neondb_owner:pass@ep-cool-rain-1234-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require';
+    const unpooledMatch = 'postgresql://neondb_owner:pass@ep-cool-rain-1234.us-east-1.aws.neon.tech/neondb?sslmode=require';
+    const unpooledOtherDb = 'postgresql://neondb_owner:pass@ep-other-9999.us-east-1.aws.neon.tech/otherdb?sslmode=require';
+
+    assert.equal(
+      resolveMigrationDatabaseUrl({
+        DATABASE_URL: pooled,
+        DATABASE_URL_UNPOOLED: unpooledMatch,
+      }),
+      unpooledMatch
+    );
+
+    assert.equal(
+      resolveMigrationDatabaseUrl({
+        DATABASE_URL: pooled,
+        DATABASE_URL_UNPOOLED: unpooledOtherDb,
+      }),
+      pooled
+    );
+
+    assert.equal(resolveMigrationDatabaseUrl({}), '');
+  });
+
+  it('covers every Prisma schema model non-destructively across prisma/migrations', () => {
+    const root = process.cwd();
+    const lockPath = path.join(root, 'prisma', 'migrations', 'migration_lock.toml');
+    assert.ok(fs.existsSync(lockPath), 'migration_lock.toml must exist');
+    assert.ok(
+      fs.readFileSync(lockPath, 'utf8').includes('provider = "postgresql"'),
+      'migration_lock.toml must specify postgresql'
+    );
+
+    const schemaText = fs.readFileSync(path.join(root, 'prisma', 'schema.prisma'), 'utf8');
+    const modelNames = [...schemaText.matchAll(/^model\s+([A-Za-z0-9_]+)\s*\{/gm)].map(
+      m => m[1]
+    );
+    assert.ok(modelNames.length >= 15);
+
+    const migrationsDir = path.join(root, 'prisma', 'migrations');
+    const sqlFiles = fs
+      .readdirSync(migrationsDir, { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => path.join(migrationsDir, d.name, 'migration.sql'))
+      .filter(p => fs.existsSync(p));
+
+    assert.ok(sqlFiles.length >= 2, 'Expected baseline and v2 migration files');
+
+    const combinedSql = sqlFiles.map(p => fs.readFileSync(p, 'utf8')).join('\n');
+
+    for (const model of modelNames) {
+      const tableRegex = new RegExp(`CREATE TABLE(?: IF NOT EXISTS)?\\s+"${model}"`, 'i');
+      assert.ok(
+        tableRegex.test(combinedSql),
+        `Migration SQL must create table "${model}"`
+      );
+    }
+
+    assert.ok(!/\bDROP\s+TABLE\b/i.test(combinedSql), 'No DROP TABLE allowed in migrations');
+    assert.ok(!/\bDROP\s+COLUMN\b/i.test(combinedSql), 'No DROP COLUMN allowed in migrations');
+    assert.ok(!/\bTRUNCATE\b/i.test(combinedSql), 'No TRUNCATE allowed in migrations');
   });
 });

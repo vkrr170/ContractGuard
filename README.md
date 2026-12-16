@@ -85,11 +85,13 @@ ContractGuard goes beyond one-shot clause tagging to guide individuals, freelanc
    ALGO_COMPARISON_AMOUNT="50000"
    ```
 
-3. **Initialize Prisma Client & Push Database Schema:**
+3. **Initialize Prisma Client & Apply Versioned Database Migrations:**
    ```bash
    npx prisma generate
-   npm run db:setup
+   npm run db:migrate
    ```
+
+   > For Vercel deployments, `npm run build` automatically runs `node scripts/db-migrate.mjs && prisma generate && next build --webpack` so pending migrations in `prisma/migrations/` are applied safely before serving traffic. See [DEPLOYMENT.md](DEPLOYMENT.md) for the full schema migration workflow (`npx prisma migrate dev` → commit `prisma/migrations/` → Vercel build deploy).
 
 4. **Run Tests, Typecheck & Build:**
    ```bash
